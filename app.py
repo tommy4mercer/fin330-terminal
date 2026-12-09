@@ -171,7 +171,7 @@ SIGNAL_COLORS = {
 
 
 def panel(code: str, title: str, right: str = ""):
-    st.markdown(f'<div class="ph"><div><span class="c">{code}</span><span class="t">{title}</span></div>'
+    st.markdown(f'<div class="ph"><div><span class="t">{title}</span></div>'
                 f'<span class="r">{right}</span></div>', unsafe_allow_html=True)
 
 
@@ -461,7 +461,7 @@ def page_stock(tape: pd.DataFrame):
     names = {t: TOP_100[t][0] for t in TOP_100}
     c1, c2, c3, c4 = st.columns([2.2, 1.1, 1.1, 1.1])
     with c1:
-        pick = st.selectbox("SECURITY  ·  type any ticker  <GO>", order,
+        pick = st.selectbox("SECURITY  ·  type any ticker", order,
                             index=order.index("KO") if "KO" in order else 0,
                             format_func=lambda t: f"{t}  ·  {names.get(t, 'US EQUITY')}",
                             accept_new_options=True, key="eq_ticker")
@@ -578,7 +578,7 @@ def page_stock(tape: pd.DataFrame):
                 ("Beta (5Y)", num(info.get("beta") or np.nan)),
                 ("52W Range", f"{num(info.get('fiftyTwoWeekLow') or np.nan)} – {num(info.get('fiftyTwoWeekHigh') or np.nan)}")]
         st.markdown('<div class="box" style="margin-top:8px"><div style="color:#FF9F1C;font-weight:700;font-size:12px;'
-                    'margin-bottom:4px">DES · COMPANY PROFILE</div>' +
+                    'margin-bottom:4px">COMPANY PROFILE</div>' +
                     "".join(f'<div class="rule"><span class="k">{k}</span><span class="v">{v}</span></div>' for k, v in prof)
                     + "</div>", unsafe_allow_html=True)
 
@@ -593,7 +593,7 @@ def page_stock(tape: pd.DataFrame):
         fig.add_hline(y=0.25, line=dict(color=YELLOW, dash="dot"), annotation_text="MEDIUM 25%",
                       annotation_font_color=YELLOW)
         fig.update_yaxes(tickformat=".0%", rangemode="tozero")
-        fig.update_layout(title="HVT · ROLLING 20-DAY ANNUALIZED VOLATILITY", showlegend=False)
+        fig.update_layout(title="ROLLING 20-DAY ANNUALIZED VOLATILITY", showlegend=False)
         show(fig, 320)
     with c2:
         spy = load_history("SPY", "6mo")["Close"] if ticker != "SPY" else close
@@ -605,7 +605,7 @@ def page_stock(tape: pd.DataFrame):
             fig.add_trace(go.Scatter(x=norm.index, y=norm["SPY"], name="SPY", line=dict(color=CYAN, width=1.5)))
         fig.add_hline(y=100, line=dict(color="#444", dash="dot"))
         rs = norm[ticker].iloc[-1] - norm["SPY"].iloc[-1]
-        fig.update_layout(title=f"RV · RELATIVE PERFORMANCE VS SPY (=100) · {rs:+.1f} PTS")
+        fig.update_layout(title=f"RELATIVE PERFORMANCE VS SPY (=100) · {rs:+.1f} PTS")
         show(fig, 320)
     with c3:
         bt = an.backtest_signals(close)
@@ -613,7 +613,7 @@ def page_stock(tape: pd.DataFrame):
         fig.add_trace(go.Scatter(x=bt.index, y=bt["Buy & Hold"], name="Buy & Hold", line=dict(color=CYAN, width=1.5)))
         fig.add_trace(go.Scatter(x=bt.index, y=bt["Signal Strategy"], name="Follow BUY signals",
                                  line=dict(color=GREEN, width=2)))
-        fig.update_layout(title="BT · RULE BACKTEST (GROWTH OF $1, POST-MA50 WINDOW)")
+        fig.update_layout(title="RULE BACKTEST (GROWTH OF $1, POST-MA50 WINDOW)")
         show(fig, 320)
 
     hist_sig = an.signal_history(close)
@@ -625,16 +625,16 @@ def page_stock(tape: pd.DataFrame):
     fig.add_trace(go.Scatter(x=hist_sig.index, y=hist_sig.Close, name="Close", line=dict(color="#555", width=1),
                              showlegend=False))
     fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
-    fig.update_layout(title="SIG · DAILY RECOMMENDATION HISTORY (SAME RULES APPLIED EACH DAY)")
+    fig.update_layout(title="DAILY RECOMMENDATION HISTORY (SAME RULES APPLIED EACH DAY)")
     show(fig, 260)
 
     panel("ANR", "ANALYST NOTE · WHAT THE ANALYSIS SUGGESTS", "AUTO-GENERATED FROM LIVE INDICATORS")
     st.markdown(stock_narrative(ticker, a), unsafe_allow_html=True)
     if info.get("longBusinessSummary"):
-        with st.expander("DES · BUSINESS DESCRIPTION"):
+        with st.expander("BUSINESS DESCRIPTION"):
             st.write(info["longBusinessSummary"])
 
-    with st.expander("DATA · PREPARATION LOG & INDICATOR TABLE"):
+    with st.expander("DATA PREPARATION LOG & INDICATOR TABLE"):
         raw = yf_rows = len(hist)
         st.markdown(
             f"- Source: Yahoo Finance via `yfinance`, `period='6mo'`, daily bars, split/dividend **adjusted** closes  \n"
@@ -659,7 +659,7 @@ def page_stock(tape: pd.DataFrame):
 # PART 2 — PORTFOLIO DASHBOARD (PORT)
 # ==========================================================================
 PRESETS = {
-    "Course Portfolio · Staples & Retail": (["KO", "PEP", "WMT", "COST", "TGT"], [20, 20, 20, 20, 20]),
+    "Course Portfolio · Consumer & Retail": (["KO", "AMZN", "WMT", "COST", "TGT"], [20, 20, 20, 20, 20]),
     "Mega-Cap Tech": (["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN"], [20, 20, 20, 20, 20]),
     "Sector Balanced": (["JPM", "JNJ", "XOM", "MSFT", "WMT"], [20, 20, 20, 20, 20]),
     "Dividend Defensives": (["PG", "JNJ", "KO", "PEP", "MCD"], [25, 20, 20, 20, 15]),
@@ -668,7 +668,7 @@ PRESETS = {
 
 
 def beta_sentence(beta: float, bench: str) -> str:
-    if beta >= 0.3:
+    if beta >= 0.15:
         return (f"Its beta of <b>{beta:.2f}</b> means it moved about {beta:.2f}x as much as {bench} on a typical day "
                 f"({'amplifying' if beta > 1 else 'cushioning'} market swings).")
     return (f"Its beta of only <b>{beta:.2f}</b> means it barely moved with {bench}: its returns were driven by "
@@ -848,7 +848,7 @@ def page_portfolio():
                              marker_color=[GREEN if v >= 0 else RED for v in spread], opacity=0.7), 2, 1)
         fig.update_yaxes(tickprefix="$", row=1, col=1, rangemode="normal")
         fig.update_yaxes(tickformat=".0%", row=2, col=1, title_text="vs bench")
-        fig.update_layout(title=f"GP · GROWTH OF ${capital:,.0f} — PORTFOLIO VS {bench}", height=470, bargap=0)
+        fig.update_layout(title=f"GROWTH OF ${capital:,.0f} — PORTFOLIO VS {bench}", height=470, bargap=0)
         show(fig)
     with g2:
         att = pd.DataFrame({"Return contribution": contrib, "Risk contribution": rcontrib})
@@ -861,7 +861,7 @@ def page_portfolio():
                              name="Risk"), 2, 1)
         fig.update_yaxes(tickformat=".0%")
         fig.update_annotations(font=dict(color=AMBER, size=11))
-        fig.update_layout(title="PORT · ATTRIBUTION", showlegend=False, height=470, hovermode="closest")
+        fig.update_layout(title="ATTRIBUTION", showlegend=False, height=470, hovermode="closest")
         show(fig)
 
     # ---- metrics table
@@ -897,7 +897,7 @@ def page_portfolio():
                                  line=dict(color=AMBER, width=1.5), fillcolor="rgba(255,159,28,0.15)"))
         fig.add_trace(go.Scatter(x=dd.index, y=dd[bench], name=bench, line=dict(color=CYAN, width=1.3)))
         fig.update_yaxes(tickformat=".0%")
-        fig.update_layout(title="DD · DRAWDOWN FROM PEAK")
+        fig.update_layout(title="DRAWDOWN FROM PEAK")
         show(fig, 330)
     with r2:
         rp, rb = an.rolling_metrics(port_r, rf), an.rolling_metrics(bench_r, rf)
@@ -908,7 +908,7 @@ def page_portfolio():
                       secondary_y=True)
         fig.update_yaxes(tickformat=".0%", secondary_y=False)
         fig.update_yaxes(title_text="Sharpe", secondary_y=True, showgrid=False)
-        fig.update_layout(title="RV · ROLLING 3-MONTH VOLATILITY & SHARPE")
+        fig.update_layout(title="ROLLING 3-MONTH VOLATILITY & SHARPE")
         show(fig, 330)
 
     r3, r4 = st.columns(2)
@@ -919,14 +919,14 @@ def page_portfolio():
             fig.add_trace(go.Scatter(x=cum.index, y=cum[t], name=t, line=dict(color=SERIES[i], width=1.5)))
         fig.add_trace(go.Scatter(x=cum.index, y=cum[bench], name=bench, line=dict(color="#FFFFFF", width=2, dash="dash")))
         fig.update_yaxes(tickformat=".0%")
-        fig.update_layout(title="COMP · CUMULATIVE RETURN BY HOLDING")
+        fig.update_layout(title="CUMULATIVE RETURN BY HOLDING")
         show(fig, 360)
     with r4:
         corr = rets[tickers + [bench]].corr()
         fig = go.Figure(go.Heatmap(z=corr.values, x=corr.columns, y=corr.index, zmin=-1, zmax=1,
                                    colorscale=[[0, CYAN], [0.5, "#111111"], [1, ORANGE]],
                                    text=np.round(corr.values, 2), texttemplate="%{text}", textfont=dict(size=11)))
-        fig.update_layout(title="CORR · DAILY RETURN CORRELATION MATRIX", hovermode="closest")
+        fig.update_layout(title="DAILY RETURN CORRELATION MATRIX", hovermode="closest")
         fig.update_yaxes(autorange="reversed")
         show(fig, 360)
 
@@ -944,7 +944,7 @@ def page_portfolio():
                                      marker=dict(size=20, color=col, symbol=sym, line=dict(color="#000", width=1))))
         fig.update_xaxes(tickformat=".0%", title_text="Annualized volatility")
         fig.update_yaxes(tickformat=".0%", title_text="Annualized return")
-        fig.update_layout(title="RR · RISK / RETURN MAP (BUBBLE = WEIGHT)", showlegend=False, hovermode="closest")
+        fig.update_layout(title="RISK / RETURN MAP (BUBBLE = WEIGHT)", showlegend=False, hovermode="closest")
         show(fig, 380)
     with r6:
         fig = go.Figure()
@@ -953,7 +953,7 @@ def page_portfolio():
         fig.add_vline(x=ps["VaR 95% (1-day)"], line=dict(color=RED, dash="dot"),
                       annotation_text=f"PORT VaR95 {ps['VaR 95% (1-day)']:.2%}", annotation_font_color=RED)
         fig.update_xaxes(tickformat=".1%")
-        fig.update_layout(title="DIST · DISTRIBUTION OF DAILY RETURNS", barmode="overlay", hovermode="closest")
+        fig.update_layout(title="DISTRIBUTION OF DAILY RETURNS", barmode="overlay", hovermode="closest")
         show(fig, 380)
 
     # ---- daily returns
@@ -982,7 +982,7 @@ def page_portfolio():
 # ==========================================================================
 def page_frontier(ctx):
     if ctx is None:
-        st.warning("Fix the portfolio inputs on the PORT screen to build the frontier.")
+        st.warning("Fix the portfolio inputs on the Portfolio tab to build the frontier.")
         return
     sr, w, rf, tickers = ctx["stock_ret"], ctx["w"], ctx["rf"], ctx["tickers"]
     cloud = an.random_portfolios(sr, rf, n=12000)
@@ -1021,7 +1021,7 @@ def page_frontier(ctx):
                                      marker=dict(color=col, size=18, symbol=sym, line=dict(color="#000", width=1)), name=lbl))
         fig.update_xaxes(tickformat=".0%", title_text="Annualized volatility", rangemode="tozero")
         fig.update_yaxes(tickformat=".0%", title_text="Annualized expected return (historical mean)")
-        fig.update_layout(title="EF · RISK / RETURN OPPORTUNITY SET", hovermode="closest", height=560)
+        fig.update_layout(title="RISK / RETURN OPPORTUNITY SET", hovermode="closest", height=560)
         show(fig)
     with c2:
         tbl = pd.DataFrame({"Yours": w, "Max Sharpe": best[tickers].values.astype(float),
@@ -1075,7 +1075,7 @@ def page_market(tape: pd.DataFrame):
         hovertemplate="<b>%{id}</b> %{customdata[0]}<br>$%{customdata[1]:,.2f}<br>Mkt cap $%{customdata[2]:,.0f}B<extra></extra>",
         textfont=dict(family=FONT, size=13, color="#FFFFFF"), pathbar=dict(visible=False),
         tiling=dict(pad=1)))
-    fig.update_layout(title="IMAP · HEAT MAP (SIZE = MARKET CAP, COLOR = DAY CHANGE, ±3% SCALE)",
+    fig.update_layout(title="HEAT MAP (SIZE = MARKET CAP, COLOR = DAY CHANGE, ±3% SCALE)",
                       margin=dict(l=4, r=4, t=36, b=4), hovermode="closest")
     show(fig, 560)
 
@@ -1084,11 +1084,11 @@ def page_market(tape: pd.DataFrame):
     view.index.name = "TICKER"
     fm = {"Name": lambda x: html.escape(str(x))[:20], "Price": money, "Change %": pct}
     with c1:
-        st.markdown("<div class='ph'><div><span class='c'>GAIN</span><span class='t'>TOP 10 GAINERS</span></div></div>" +
+        st.markdown("<div class='ph'><div><span class='t'>TOP 10 GAINERS</span></div></div>" +
                     html_table(view.nlargest(10, "Change %")[["Name", "Price", "Change %"]], fm, colored={"Change %"}),
                     unsafe_allow_html=True)
     with c2:
-        st.markdown("<div class='ph'><div><span class='c'>LOSE</span><span class='t'>TOP 10 LOSERS</span></div></div>" +
+        st.markdown("<div class='ph'><div><span class='t'>TOP 10 LOSERS</span></div></div>" +
                     html_table(view.nsmallest(10, "Change %")[["Name", "Price", "Change %"]], fm, colored={"Change %"}),
                     unsafe_allow_html=True)
     with c3:
@@ -1139,15 +1139,15 @@ def page_help():
 
     panel("RUB", "RUBRIC CROSSWALK — WHERE EACH REQUIREMENT LIVES")
     rub = pd.DataFrame([
-        ["P1·1 Data collection (20)", "EQS → header & DATA expander", "6mo yfinance download, closing series, prep log, CSV"],
-        ["P1·2 Moving averages & trend (30)", "EQS → tiles, chart, signal matrix", "20/50D MA plotted & classified with rule checks"],
-        ["P1·3 RSI & momentum (25)", "EQS → RSI tile & lower panel", "14D RSI with 30/70 bands, classification"],
-        ["P1·4 Volatility & recommendation (30)", "EQS → vol tile, HVT chart, REC box, analyst note", "20D ann. vol, risk class, justified Buy/Sell/Hold"],
-        ["P1·5 Implementation & interpretation (20)", "EQS → ANALYST NOTE", "Auto-written interpretation with triggers"],
-        ["P2·1 Construction & data (25)", "PORT → construction panel", "5 editable tickers, weights = 100%, benchmark, 1Y data"],
-        ["P2·2 Returns & performance (30)", "PORT → tiles, DRET table, growth chart", "Daily & total returns for stocks/portfolio/bench, relative perf"],
-        ["P2·3 Risk & risk-adjusted (30)", "PORT → RISK table, rolling chart", "Annualized vol, Sharpe (+ Sortino, β, α, drawdown, VaR)"],
-        ["P2·4 Benchmark comparison (25)", "PORT → verdict bar, interpretation", "Return vs risk vs benchmark with implications"],
+        ["P1·1 Data collection (20)", "Stock Analysis → header & data expander", "6mo yfinance download, closing series, prep log, CSV"],
+        ["P1·2 Moving averages & trend (30)", "Stock Analysis → tiles, chart, signal matrix", "20/50D MA plotted & classified with rule checks"],
+        ["P1·3 RSI & momentum (25)", "Stock Analysis → RSI tile & lower panel", "14D RSI with 30/70 bands, classification"],
+        ["P1·4 Volatility & recommendation (30)", "Stock Analysis → volatility tile & chart, recommendation box, analyst note", "20D ann. vol, risk class, justified Buy/Sell/Hold"],
+        ["P1·5 Implementation & interpretation (20)", "Stock Analysis → analyst note", "Auto-written interpretation with triggers"],
+        ["P2·1 Construction & data (25)", "Portfolio → construction panel", "5 editable tickers, weights = 100%, benchmark, 1Y data"],
+        ["P2·2 Returns & performance (30)", "Portfolio → tiles, daily returns table, growth chart", "Daily & total returns for stocks/portfolio/bench, relative perf"],
+        ["P2·3 Risk & risk-adjusted (30)", "Portfolio → risk table, rolling chart", "Annualized vol, Sharpe (+ Sortino, β, α, drawdown, VaR)"],
+        ["P2·4 Benchmark comparison (25)", "Portfolio → verdict bar, interpretation", "Return vs risk vs benchmark with implications"],
         ["P2·5 Notebook & presentation (15)", "Colab notebook + this app", "Readable charts & tables, live demo"],
     ], columns=["Rubric criterion", "Where in the app", "What it shows"]).set_index("Rubric criterion")
     st.markdown(html_table(rub, {}), unsafe_allow_html=True)
@@ -1173,8 +1173,8 @@ def main():
             idx = pd.DataFrame(columns=["Name", "Last", "Change %"])
     render_header(tape, idx)
 
-    tabs = st.tabs(["F1 EQS · STOCK ANALYSIS", "F2 PORT · PORTFOLIO", "F3 EF · FRONTIER",
-                    "F4 MOV · MARKET MONITOR", "F5 HELP · METHODOLOGY"])
+    tabs = st.tabs(["📈  STOCK ANALYSIS", "💼  PORTFOLIO", "🎯  EFFICIENT FRONTIER",
+                    "🌐  MARKET MONITOR", "📘  METHODOLOGY"])
     with tabs[0]:
         page_stock(tape)
     with tabs[1]:

@@ -16,25 +16,25 @@ A Bloomberg-terminal-style Streamlit app that analyzes any US stock (Part 1) and
 | Screen | Highlights |
 |---|---|
 | **Header** | Live New York clock and market status · scrolling **ticker tape of the 100 largest US companies**, re-ranked by live market cap · strip with the S&P 500, Dow, Nasdaq, Russell 2000, VIX, 10-year yield, crude oil, gold, bitcoin and the dollar index |
-| **F1 EQS: Stock Analysis** | Any ticker · 6 months of daily data · candlesticks with 20/50-day MAs, optional Bollinger Bands, volume · 14-day RSI panel with 30/70 bands · indicator tiles · rule-by-rule **signal matrix** · **Buy / Sell / Hold** with a written justification and upgrade/downgrade price triggers · rolling 20-day volatility vs the 25%/40% thresholds · relative strength vs SPY · daily signal history and a backtest of the rule · company profile · data preparation log · CSV export |
-| **F2 PORT: Portfolio** | Five editable tickers and weights (validated to total 100%) · preset portfolios · any benchmark ETF · risk-free rate · starting capital · total, annualized and **relative** return · annualized volatility · **Sharpe**, Sortino, beta, Jensen's alpha, max drawdown, VaR, tracking error · daily return table for each stock, the portfolio and the benchmark · growth of $X · exact return attribution and risk contribution · drawdowns · rolling 3-month risk · correlation matrix · risk/return map · return distribution · auto-written interpretation · CSV exports |
-| **F3 EF: Frontier** | 12,000-portfolio Monte Carlo efficient frontier, capital market line, max-Sharpe and min-variance weights compared with yours |
-| **F4 MOV: Market Monitor** | Top-100 heat map (size = market cap, color = day change) · top gainers and losers · cap-weighted sector performance · market breadth · sortable full table |
-| **F5 HELP: Methodology** | Every formula, plus a **rubric crosswalk** showing where each grading criterion is covered |
+| **Stock Analysis** | Any ticker · 6 months of daily data · candlesticks with 20/50-day MAs, optional Bollinger Bands, volume · 14-day RSI panel with 30/70 bands · indicator tiles · rule-by-rule **signal matrix** · **Buy / Sell / Hold** with a written justification and upgrade/downgrade price triggers · rolling 20-day volatility vs the 25%/40% thresholds · relative strength vs SPY · daily signal history and a backtest of the rule · company profile · data preparation log · CSV export |
+| **Portfolio** | Five editable tickers and weights (validated to total 100%) · preset portfolios · any benchmark ETF · risk-free rate · starting capital · total, annualized and **relative** return · annualized volatility · **Sharpe**, Sortino, beta, Jensen's alpha, max drawdown, VaR, tracking error · daily return table for each stock, the portfolio and the benchmark · growth of $X · exact return attribution and risk contribution · drawdowns · rolling 3-month risk · correlation matrix · risk/return map · return distribution · auto-written interpretation · CSV exports |
+| **Efficient Frontier** | 12,000-portfolio Monte Carlo efficient frontier, capital market line, max-Sharpe and min-variance weights compared with yours |
+| **Market Monitor** | Top-100 heat map (size = market cap, color = day change) · top gainers and losers · cap-weighted sector performance · market breadth · sortable full table |
+| **Methodology** | Every formula, plus a **rubric crosswalk** showing where each grading criterion is covered |
 
 ## Rubric coverage
 
 | Criterion | Where |
 |---|---|
-| P1.1 Data collection & preparation (20) | EQS header, *DATA* expander (6-month `yfinance` download, closing series, prep log, CSV) · Notebook §1.1 |
-| P1.2 Moving averages & trend (30) | EQS tiles, main chart, signal matrix · Notebook §1.2–1.3 |
-| P1.3 RSI & momentum (25) | EQS RSI tile and panel · Notebook §1.4 |
-| P1.4 Volatility & recommendation (30) | EQS volatility tile and chart, recommendation box, analyst note · Notebook §1.5–1.6 |
-| P1.5 Implementation & interpretation (20) | EQS analyst note · Notebook §1.7–1.9 |
-| P2.1 Construction & data (25) | PORT construction panel · Notebook §2.1–2.2 |
-| P2.2 Returns & performance (30) | PORT tiles, daily returns table, growth chart · Notebook §2.3–2.4 |
-| P2.3 Risk & risk-adjusted performance (30) | PORT risk table, rolling chart · Notebook §2.4, §3.1 |
-| P2.4 Benchmark comparison & interpretation (25) | PORT verdict bar and interpretation · Notebook §2.5–2.8 |
+| P1.1 Data collection & preparation (20) | Stock Analysis header, data expander (6-month `yfinance` download, closing series, prep log, CSV) · Notebook §1.1 |
+| P1.2 Moving averages & trend (30) | Stock Analysis: tiles, main chart, signal matrix · Notebook §1.2–1.3 |
+| P1.3 RSI & momentum (25) | Stock Analysis: RSI tile and panel · Notebook §1.4 |
+| P1.4 Volatility & recommendation (30) | Stock Analysis: volatility tile and chart, recommendation box, analyst note · Notebook §1.5–1.6 |
+| P1.5 Implementation & interpretation (20) | Stock Analysis: analyst note · Notebook §1.7–1.9 |
+| P2.1 Construction & data (25) | Portfolio: construction panel · Notebook §2.1–2.2 |
+| P2.2 Returns & performance (30) | Portfolio: tiles, daily returns table, growth chart · Notebook §2.3–2.4 |
+| P2.3 Risk & risk-adjusted performance (30) | Portfolio: risk table, rolling chart · Notebook §2.4, §3.1 |
+| P2.4 Benchmark comparison & interpretation (25) | Portfolio: verdict bar and interpretation · Notebook §2.5–2.8 |
 | P2.5 Notebook & presentation (15) | This repo's notebook and the live app |
 
 ## Methodology (same formulas in the app and the notebook)
