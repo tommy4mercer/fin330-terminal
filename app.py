@@ -1395,7 +1395,7 @@ def main():
             st.rerun()
     now = datetime.now(ZoneInfo("America/New_York"))
     with c1:
-        st.markdown(f'<div class="status"><span>DATA: YAHOO FINANCE (yfinance) · QUOTES MAY BE DELAYED · '
+        st.markdown(f'<div class="status"><span>DATA: YAHOO FINANCE (yfinance) · '
                     f'PAGE BUILT {now:%d %b %Y %H:%M} ET</span><span>FIN 330 FINAL PROJECT · SCHUTTS · COSLEY · MERCER</span>'
                     f'</div>', unsafe_allow_html=True)
 
