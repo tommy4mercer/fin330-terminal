@@ -41,13 +41,16 @@ SERIES = [AMBER, CYAN, GREEN, MAGENTA, YELLOW, "#FF7AA2", "#7FDBFF"]
 pio.templates["terminal"] = go.layout.Template(layout=dict(
     paper_bgcolor=BLACK, plot_bgcolor="#050505",
     font=dict(family=FONT, color=WHITE, size=11),
-    title=dict(font=dict(color=AMBER, size=12), x=0.01, xanchor="left"),
+    # Title pinned to the very top of the figure; the legend gets its own row just above
+    # the plot area (y=1.02). The 66px top margin leaves room for both without overlap.
+    title=dict(font=dict(color=AMBER, size=12), x=0.01, xanchor="left",
+               y=1, yref="container", yanchor="top", pad=dict(t=8)),
     xaxis=dict(gridcolor=GRID, zerolinecolor="#333", linecolor=BORDER, tickfont=dict(color=MUTED), automargin=True),
     yaxis=dict(gridcolor=GRID, zerolinecolor="#333", linecolor=BORDER, tickfont=dict(color=MUTED), automargin=True),
     colorway=SERIES,
-    legend=dict(bgcolor="rgba(0,0,0,0)", orientation="h", yanchor="bottom", y=1.0, x=0,
+    legend=dict(bgcolor="rgba(0,0,0,0)", orientation="h", yanchor="bottom", y=1.02, x=0,
                 font=dict(size=10, color=WHITE)),
-    margin=dict(l=8, r=8, t=40, b=8),
+    margin=dict(l=8, r=8, t=66, b=8),
     hoverlabel=dict(bgcolor="#111111", bordercolor=AMBER, font=dict(family=FONT, color=WHITE)),
     hovermode="x unified",
 ))
@@ -749,9 +752,9 @@ def page_stock(tape: pd.DataFrame):
         bt = an.backtest_signals(close)
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=bt.index, y=bt["Buy & Hold"], name="Buy & Hold", line=dict(color=CYAN, width=1.5)))
-        fig.add_trace(go.Scatter(x=bt.index, y=bt["Signal Strategy"], name="Follow BUY signals",
+        fig.add_trace(go.Scatter(x=bt.index, y=bt["Signal Strategy"], name="Rule (BUY only)",
                                  line=dict(color=GREEN, width=2)))
-        fig.update_layout(title="RULE BACKTEST (GROWTH OF $1, POST-MA50 WINDOW)")
+        fig.update_layout(title="RULE BACKTEST · GROWTH OF $1")
         show(fig, 320)
 
     hist_sig = an.signal_history(close)
