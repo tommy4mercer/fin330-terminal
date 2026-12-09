@@ -122,6 +122,8 @@ TOP_100 = {
 # ticker tape reflects today's real ranking. Foreign-domiciled US listings
 # (e.g. Linde, Accenture, Medtronic, Chubb, Eaton, Trane, NXP) are excluded.
 MORE_CANDIDATES = {
+    # Recent large IPOs
+    "SPCX": ("SpaceX", "Industrials"), "ANT": ("Anthropic", "Technology"),
     # Technology
     "DELL": ("Dell Technologies", "Technology"), "APH": ("Amphenol", "Technology"),
     "FTNT": ("Fortinet", "Technology"), "NET": ("Cloudflare", "Technology"),
@@ -209,7 +211,7 @@ MORE_CANDIDATES = {
     "EXC": ("Exelon", "Utilities"), "PCG": ("PG&E", "Utilities"), "VST": ("Vistra", "Utilities"),
     # Materials
     "NEM": ("Newmont", "Materials"), "FCX": ("Freeport-McMoRan", "Materials"),
-    "APD": ("Air Products", "Materials"), "ECL": ("Ecolab", "Materials"),
+    "SCCO": ("Southern Copper", "Materials"), "APD": ("Air Products", "Materials"), "ECL": ("Ecolab", "Materials"),
     "CTVA": ("Corteva", "Materials"),
     # Real estate
     "EQIX": ("Equinix", "Real Estate"), "AMT": ("American Tower", "Real Estate"),
@@ -218,7 +220,23 @@ MORE_CANDIDATES = {
     "CCI": ("Crown Castle", "Real Estate"), "VICI": ("VICI Properties", "Real Estate"),
     "CBRE": ("CBRE Group", "Real Estate"),
 }
+# Removed after audit: not US-domiciled per Yahoo (STX Singapore, TEAM Australia,
+# LULU Canada, JCI Ireland) or no longer quoted on Yahoo (BK, FI).
+for _t in ("STX", "TEAM", "LULU", "JCI", "BK", "FI"):
+    MORE_CANDIDATES.pop(_t, None)
 MORE_CANDIDATES = {k: v for k, v in MORE_CANDIDATES.items() if k not in TOP_100}
+
+# Companies with several share classes / partnership units. Yahoo's fast_info
+# market cap counts only the listed class, so for these the app uses
+# price x TOTAL shares (Yahoo impliedSharesOutstanding, recorded Dec 8, 2026).
+TOTAL_SHARES = {
+    "BX": 1_234_373_478,
+    "IBKR": 1_703_841_215,
+    "SPG": 378_534_169,
+    "CVNA": 1_103_261_100,
+    "ARES": 331_956_235,
+    "CHTR": 179_051_549,
+}
 UNIVERSE = {**TOP_100, **MORE_CANDIDATES}
 
 # Market-wide reference instruments shown in the header strip

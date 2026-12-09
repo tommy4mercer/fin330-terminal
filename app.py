@@ -22,7 +22,7 @@ from plotly.subplots import make_subplots
 import analytics as an
 import os
 
-from tickers import BENCHMARKS, EXTRA, INDICES, TOP_100, UNIVERSE
+from tickers import BENCHMARKS, EXTRA, INDICES, TOP_100, TOTAL_SHARES, UNIVERSE
 
 KNOWN = {**EXTRA, **UNIVERSE}
 
@@ -237,7 +237,10 @@ def _download_close(tickers: list[str], period: str) -> pd.DataFrame:
 def market_caps(tickers: tuple[str, ...]) -> dict:
     def one(t):
         try:
-            return t, float(yf.Ticker(t).fast_info["marketCap"] or 0)
+            fi = yf.Ticker(t).fast_info
+            if t in TOTAL_SHARES:  # multi-class: count every share class, not just the listed one
+                return t, float(fi["lastPrice"]) * TOTAL_SHARES[t]
+            return t, float(fi["marketCap"] or 0)
         except Exception:
             return t, 0.0
     with ThreadPoolExecutor(max_workers=16) as ex:
@@ -343,13 +346,24 @@ def load_info(ticker: str) -> dict:
     except Exception:
         pass
 
-    # 5) Trailing-12-month dividend yield from the dividend history
+    # 5) Forward dividend yield = latest regular dividend x payments per year (the
+    #    convention Nasdaq and Yahoo quote). One-time specials are reported separately.
     try:
         h = tk.history(period="1y", auto_adjust=False)
         if not h.empty:
-            divs = float(h["Dividends"].sum()) if "Dividends" in h else 0.0
-            out["divYield"] = divs / float(h["Close"].iloc[-1])
-            out["divTTM"] = divs
+            d = h["Dividends"][h["Dividends"] > 0] if "Dividends" in h else pd.Series(dtype=float)
+            if len(d):
+                med = float(d.median())
+                special_mask = (d > 2.5 * med) if len(d) >= 2 else pd.Series(False, index=d.index)
+                regular, specials = d[~special_mask], d[special_mask]
+                n = len(regular)
+                freq = 12 if n >= 10 else 4 if n >= 3 else n  # monthly / quarterly / semi-annual / annual
+                annual = float(regular.iloc[-1]) * freq if n else 0.0
+                out["divAnnual"] = annual
+                out["divYield"] = annual / float(h["Close"].iloc[-1])
+                out["divSpecial"] = float(specials.sum())
+            else:
+                out["divAnnual"], out["divYield"], out["divSpecial"] = 0.0, 0.0, 0.0
             out.setdefault("yearHigh", float(h["High"].max()))
             out.setdefault("yearLow", float(h["Low"].min()))
     except Exception:
@@ -581,8 +595,12 @@ def page_stock(tape: pd.DataFrame):
 
     with st.spinner(f"Loading {ticker} …"):
         hist = load_history(ticker, "6mo")
-    if hist.empty or len(hist) < 55:
-        st.error(f"Could not load at least 55 trading days for **{ticker}**. Check the symbol and try again.")
+    if hist.empty:
+        st.error(f"No Yahoo Finance data for **{ticker}**. Check the symbol and try again.")
+        return
+    if len(hist) < 55:
+        st.error(f"**{ticker}** has only {len(hist)} trading days of history (since {hist.index[0]:%b %d, %Y}). "
+                 "The 50-day moving average needs at least 55, so this stock is too new to analyze.")
         return
     close = hist["Close"]
     a = an.analyze_stock(close)
@@ -683,7 +701,9 @@ def page_stock(tape: pd.DataFrame):
         if info.get("forwardPE"):
             prof.append(("Fwd P/E", num(info["forwardPE"])))
         if "divYield" in info:
-            prof.append(("Div. Yield (TTM)", f"{info['divYield']:.2%}" + (f"  (${info['divTTM']:.2f})" if info["divTTM"] else "")))
+            prof.append(("Div. Yield (fwd)", f"{info['divYield']:.2%}" + (f"  (${info['divAnnual']:.2f}/yr)" if info["divAnnual"] else "")))
+            if info.get("divSpecial"):
+                prof.append(("Special Div. (12M)", f"${info['divSpecial']:.2f}"))
         b5 = betas_5y_monthly((ticker,)).get(ticker, np.nan) if ticker != "SPY" else 1.0
         prof.append(("Beta (5Y monthly)", num(b5)))
         prof.append(("Beta (1Y daily)", num(beta_1y(ticker))))
@@ -923,7 +943,18 @@ def page_portfolio():
     if bad:
         st.error(f"No Yahoo Finance data for: {', '.join(bad)}. Check the symbols.")
         return None
+    full_len = len(prices[bench].dropna())
+    starts = {t: prices[t].first_valid_index() for t in tickers + [bench]}
     prices = prices[tickers + [bench]].dropna()
+    if len(prices) < 30:
+        st.error(f"Only {len(prices)} days of overlapping history — too short to measure risk and return. "
+                 f"Newest listing: {max(starts, key=starts.get)} (since {max(starts.values()):%b %d, %Y}).")
+        return None
+    if len(prices) < full_len - 5:
+        late = max(starts, key=starts.get)
+        st.warning(f"**{late}** only has prices since {starts[late]:%b %d, %Y}, so every metric below covers "
+                   f"{len(prices)} trading days instead of a full year. Annualized figures from a short window "
+                   "are much less reliable.")
     rets = an.daily_returns(prices)
     stock_ret = rets[tickers]
     port_r = an.portfolio_returns(stock_ret, w).rename("Portfolio")
