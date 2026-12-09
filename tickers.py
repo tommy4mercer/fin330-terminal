@@ -116,6 +116,111 @@ TOP_100 = {
     "MMM": ("3M", "Industrials"),
 }
 
+
+# Additional US-headquartered large caps. The app pulls live market caps for
+# TOP_100 + MORE_CANDIDATES (~250 names) and keeps the 100 largest, so the
+# ticker tape reflects today's real ranking. Foreign-domiciled US listings
+# (e.g. Linde, Accenture, Medtronic, Chubb, Eaton, Trane, NXP) are excluded.
+MORE_CANDIDATES = {
+    # Technology
+    "DELL": ("Dell Technologies", "Technology"), "APH": ("Amphenol", "Technology"),
+    "FTNT": ("Fortinet", "Technology"), "NET": ("Cloudflare", "Technology"),
+    "MRVL": ("Marvell Technology", "Technology"), "STX": ("Seagate", "Technology"),
+    "WDC": ("Western Digital", "Technology"), "SNOW": ("Snowflake", "Technology"),
+    "GLW": ("Corning", "Technology"), "MSI": ("Motorola Solutions", "Technology"),
+    "SNPS": ("Synopsys", "Technology"), "CDNS": ("Cadence Design", "Technology"),
+    "ROP": ("Roper Technologies", "Technology"), "ADSK": ("Autodesk", "Technology"),
+    "WDAY": ("Workday", "Technology"), "TEAM": ("Atlassian", "Technology"),
+    "DDOG": ("Datadog", "Technology"), "MCHP": ("Microchip", "Technology"),
+    "ON": ("ON Semiconductor", "Technology"), "SMCI": ("Super Micro", "Technology"),
+    "HPQ": ("HP Inc.", "Technology"), "HPE": ("Hewlett Packard Ent.", "Technology"),
+    "NTAP": ("NetApp", "Technology"), "KEYS": ("Keysight", "Technology"),
+    "TER": ("Teradyne", "Technology"), "MPWR": ("Monolithic Power", "Technology"),
+    "MSTR": ("Strategy", "Technology"), "TTD": ("The Trade Desk", "Communication"),
+    # Communication
+    "EA": ("Electronic Arts", "Communication"), "TTWO": ("Take-Two", "Communication"),
+    "CHTR": ("Charter", "Communication"), "WBD": ("Warner Bros. Discovery", "Communication"),
+    "RBLX": ("Roblox", "Communication"),
+    # Consumer discretionary
+    "MAR": ("Marriott", "Consumer Disc."), "HLT": ("Hilton", "Consumer Disc."),
+    "ABNB": ("Airbnb", "Consumer Disc."), "ORLY": ("O'Reilly Automotive", "Consumer Disc."),
+    "AZO": ("AutoZone", "Consumer Disc."), "CMG": ("Chipotle", "Consumer Disc."),
+    "YUM": ("Yum! Brands", "Consumer Disc."), "TSCO": ("Tractor Supply", "Consumer Disc."),
+    "EBAY": ("eBay", "Consumer Disc."), "RCL": ("Royal Caribbean", "Consumer Disc."),
+    "CVNA": ("Carvana", "Consumer Disc."), "ROST": ("Ross Stores", "Consumer Disc."),
+    "LULU": ("Lululemon", "Consumer Disc."), "F": ("Ford", "Consumer Disc."),
+    "GM": ("General Motors", "Consumer Disc."),
+    # Consumer staples
+    "MDLZ": ("Mondelez", "Consumer Staples"), "CL": ("Colgate-Palmolive", "Consumer Staples"),
+    "KMB": ("Kimberly-Clark", "Consumer Staples"), "KR": ("Kroger", "Consumer Staples"),
+    "TGT": ("Target", "Consumer Staples"), "GIS": ("General Mills", "Consumer Staples"),
+    "HSY": ("Hershey", "Consumer Staples"), "KDP": ("Keurig Dr Pepper", "Consumer Staples"),
+    "MNST": ("Monster Beverage", "Consumer Staples"), "STZ": ("Constellation Brands", "Consumer Staples"),
+    "KHC": ("Kraft Heinz", "Consumer Staples"), "SYY": ("Sysco", "Consumer Staples"),
+    "ADM": ("Archer-Daniels-Midland", "Consumer Staples"),
+    # Health care
+    "VRTX": ("Vertex Pharma", "Health Care"), "REGN": ("Regeneron", "Health Care"),
+    "HCA": ("HCA Healthcare", "Health Care"), "ELV": ("Elevance Health", "Health Care"),
+    "CI": ("Cigna", "Health Care"), "ZTS": ("Zoetis", "Health Care"),
+    "BDX": ("Becton Dickinson", "Health Care"), "EW": ("Edwards Lifesciences", "Health Care"),
+    "IDXX": ("IDEXX Labs", "Health Care"), "RMD": ("ResMed", "Health Care"),
+    "DXCM": ("Dexcom", "Health Care"), "IQV": ("IQVIA", "Health Care"),
+    "A": ("Agilent", "Health Care"), "COR": ("Cencora", "Health Care"),
+    "CAH": ("Cardinal Health", "Health Care"), "HUM": ("Humana", "Health Care"),
+    "CNC": ("Centene", "Health Care"), "MRNA": ("Moderna", "Health Care"),
+    "BIIB": ("Biogen", "Health Care"),
+    # Financials
+    "USB": ("U.S. Bancorp", "Financials"), "PNC": ("PNC Financial", "Financials"),
+    "TFC": ("Truist", "Financials"), "MCO": ("Moody's", "Financials"),
+    "BK": ("BNY", "Financials"), "STT": ("State Street", "Financials"),
+    "IBKR": ("Interactive Brokers", "Financials"), "AJG": ("Arthur J. Gallagher", "Financials"),
+    "FI": ("Fiserv", "Financials"), "PYPL": ("PayPal", "Financials"),
+    "XYZ": ("Block", "Financials"), "SOFI": ("SoFi", "Financials"),
+    "AFRM": ("Affirm", "Financials"), "COIN": ("Coinbase", "Financials"),
+    "APO": ("Apollo Global", "Financials"), "ARES": ("Ares Management", "Financials"),
+    "TRV": ("Travelers", "Financials"), "AIG": ("AIG", "Financials"),
+    "MET": ("MetLife", "Financials"), "PRU": ("Prudential", "Financials"),
+    "ALL": ("Allstate", "Financials"), "AFL": ("Aflac", "Financials"),
+    # Industrials
+    "PH": ("Parker-Hannifin", "Industrials"), "GD": ("General Dynamics", "Industrials"),
+    "NOC": ("Northrop Grumman", "Industrials"), "LHX": ("L3Harris", "Industrials"),
+    "TDG": ("TransDigm", "Industrials"), "HWM": ("Howmet Aerospace", "Industrials"),
+    "EMR": ("Emerson Electric", "Industrials"), "ITW": ("Illinois Tool Works", "Industrials"),
+    "CTAS": ("Cintas", "Industrials"), "WM": ("Waste Management", "Industrials"),
+    "RSG": ("Republic Services", "Industrials"), "CSX": ("CSX", "Industrials"),
+    "NSC": ("Norfolk Southern", "Industrials"), "UPS": ("UPS", "Industrials"),
+    "FDX": ("FedEx", "Industrials"), "URI": ("United Rentals", "Industrials"),
+    "CMI": ("Cummins", "Industrials"), "PCAR": ("PACCAR", "Industrials"),
+    "FAST": ("Fastenal", "Industrials"), "PAYX": ("Paychex", "Industrials"),
+    "CPRT": ("Copart", "Industrials"), "ODFL": ("Old Dominion", "Industrials"),
+    "AXON": ("Axon Enterprise", "Industrials"), "VRT": ("Vertiv", "Industrials"),
+    "CARR": ("Carrier", "Industrials"), "JCI": ("Johnson Controls", "Industrials"),
+    "OTIS": ("Otis", "Industrials"), "DAL": ("Delta Air Lines", "Industrials"),
+    "UAL": ("United Airlines", "Industrials"),
+    # Energy
+    "EOG": ("EOG Resources", "Energy"), "SLB": ("SLB", "Energy"),
+    "PSX": ("Phillips 66", "Energy"), "MPC": ("Marathon Petroleum", "Energy"),
+    "VLO": ("Valero", "Energy"), "OXY": ("Occidental", "Energy"),
+    "WMB": ("Williams Cos.", "Energy"), "KMI": ("Kinder Morgan", "Energy"),
+    "OKE": ("ONEOK", "Energy"),
+    # Utilities
+    "DUK": ("Duke Energy", "Utilities"), "D": ("Dominion Energy", "Utilities"),
+    "AEP": ("American Electric Power", "Utilities"), "SRE": ("Sempra", "Utilities"),
+    "EXC": ("Exelon", "Utilities"), "PCG": ("PG&E", "Utilities"), "VST": ("Vistra", "Utilities"),
+    # Materials
+    "NEM": ("Newmont", "Materials"), "FCX": ("Freeport-McMoRan", "Materials"),
+    "APD": ("Air Products", "Materials"), "ECL": ("Ecolab", "Materials"),
+    "CTVA": ("Corteva", "Materials"),
+    # Real estate
+    "EQIX": ("Equinix", "Real Estate"), "AMT": ("American Tower", "Real Estate"),
+    "SPG": ("Simon Property", "Real Estate"), "O": ("Realty Income", "Real Estate"),
+    "PSA": ("Public Storage", "Real Estate"), "DLR": ("Digital Realty", "Real Estate"),
+    "CCI": ("Crown Castle", "Real Estate"), "VICI": ("VICI Properties", "Real Estate"),
+    "CBRE": ("CBRE Group", "Real Estate"),
+}
+MORE_CANDIDATES = {k: v for k, v in MORE_CANDIDATES.items() if k not in TOP_100}
+UNIVERSE = {**TOP_100, **MORE_CANDIDATES}
+
 # Market-wide reference instruments shown in the header strip
 INDICES = {
     "^GSPC": "S&P 500",

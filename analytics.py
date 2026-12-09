@@ -44,6 +44,25 @@ def rsi(close: pd.Series, window: int = 14) -> pd.Series:
     return out
 
 
+def rsi_wilder(close: pd.Series, window: int = 14) -> pd.Series:
+    """Wilder's smoothed RSI (the version most charting sites display).
+
+    Seeds with the simple average of the first 14 gains/losses, then
+    avg_t = (avg_{t-1} x 13 + value_t) / 14.
+    """
+    change = close.diff()
+    gain, loss = change.clip(lower=0), (-change.clip(upper=0))
+    avg_g, avg_l = gain.copy() * np.nan, loss.copy() * np.nan
+    if len(close) <= window:
+        return avg_g
+    avg_g.iloc[window] = gain.iloc[1:window + 1].mean()
+    avg_l.iloc[window] = loss.iloc[1:window + 1].mean()
+    for i in range(window + 1, len(close)):
+        avg_g.iloc[i] = (avg_g.iloc[i - 1] * (window - 1) + gain.iloc[i]) / window
+        avg_l.iloc[i] = (avg_l.iloc[i - 1] * (window - 1) + loss.iloc[i]) / window
+    return 100 - 100 / (1 + avg_g / avg_l)
+
+
 def classify_rsi(value: float) -> str:
     if value > 70:
         return "Overbought"
@@ -104,6 +123,7 @@ def analyze_stock(close: pd.Series) -> dict:
         "close": close, "ma20": ma20, "ma50": ma50, "rsi": rsi_series,
         "vol_series": vol_series, "price": price, "ma20_now": m20, "ma50_now": m50,
         "trend": trend, "rsi_now": rsi_now, "rsi_signal": rsi_sig,
+        "rsi_wilder": float(rsi_wilder(close).iloc[-1]),
         "vol": vol, "risk": risk, "rec": rec,
         "period_return": price / float(close.iloc[0]) - 1,
         "high": float(close.max()), "low": float(close.min()),

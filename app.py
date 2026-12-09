@@ -1,6 +1,6 @@
 """FIN 330 TERMINAL — Stock Trend Analysis & Portfolio Performance Dashboard.
 
-Team: Tommy Mercer, Trenton Cosley, Izzy Schutts
+Team: Izzy Schutts, Trenton Cosley, Tommy Mercer
 Run locally:  streamlit run app.py
 """
 from __future__ import annotations
@@ -22,9 +22,9 @@ from plotly.subplots import make_subplots
 import analytics as an
 import os
 
-from tickers import BENCHMARKS, EXTRA, INDICES, TOP_100
+from tickers import BENCHMARKS, EXTRA, INDICES, TOP_100, UNIVERSE
 
-KNOWN = {**EXTRA, **TOP_100}
+KNOWN = {**EXTRA, **UNIVERSE}
 
 st.set_page_config(page_title="FIN330 TERMINAL", page_icon="📈", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -246,8 +246,8 @@ def market_caps(tickers: tuple[str, ...]) -> dict:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def load_tape() -> pd.DataFrame:
-    caps = market_caps(tuple(TOP_100))
-    ranked = sorted(TOP_100, key=lambda t: caps.get(t, 0), reverse=True)[:100]
+    caps = market_caps(tuple(UNIVERSE))
+    ranked = sorted(UNIVERSE, key=lambda t: caps.get(t, 0), reverse=True)[:100]
     close = _download_close(ranked, "5d")
     rows = []
     for rank, t in enumerate(ranked, 1):
@@ -257,7 +257,7 @@ def load_tape() -> pd.DataFrame:
         if len(s) < 2:
             continue
         last, prev = float(s.iloc[-1]), float(s.iloc[-2])
-        rows.append({"Rank": rank, "Ticker": t, "Name": TOP_100[t][0], "Sector": TOP_100[t][1],
+        rows.append({"Rank": rank, "Ticker": t, "Name": UNIVERSE[t][0], "Sector": UNIVERSE[t][1],
                      "Price": last, "Change": last - prev, "Change %": last / prev - 1,
                      "Market Cap": caps.get(t, np.nan)})
     return pd.DataFrame(rows)
@@ -279,7 +279,9 @@ def load_indices() -> pd.DataFrame:
 
 @st.cache_data(ttl=900, show_spinner=False)
 def load_history(ticker: str, period: str = "6mo") -> pd.DataFrame:
-    df = yf.Ticker(ticker).history(period=period, auto_adjust=True)
+    # auto_adjust=False -> "Close" is the actual closing price (split-adjusted only),
+    # the same series charting sites use for moving averages and RSI.
+    df = yf.Ticker(ticker).history(period=period, auto_adjust=False)
     if df.empty:
         return df
     df.index = df.index.tz_localize(None).normalize()
@@ -452,7 +454,7 @@ def render_header(tape: pd.DataFrame, idx: pd.DataFrame):
 <div class="hdr">
   <div class="top">
     <div class="brand"><span>FIN330</span>TERMINAL</div>
-    <div class="mid">EQUITY ANALYTICS &amp; PORTFOLIO MONITOR &nbsp;|&nbsp; MERCER · COSLEY · SCHUTTS</div>
+    <div class="mid">EQUITY ANALYTICS &amp; PORTFOLIO MONITOR &nbsp;|&nbsp; SCHUTTS · COSLEY · MERCER</div>
     <div class="right">
       <span class="pill" style="color:{GREEN}">ADV {adv}</span>
       <span class="pill" style="color:{RED}">DEC {dec}</span>
@@ -512,7 +514,10 @@ def stock_narrative(t: str, a: dict) -> str:
             parts.append("The longer-term structure is negative (20MA below 50MA), but price is trading above the "
                          "short-term average, so the trend is <b>Mixed</b>: a bounce inside a downtrend.")
 
-    parts.append(f"<div class='nh'>Momentum (RSI 14)</div>RSI is <b>{rsi_v:.1f}</b>, which reads <b>{a['rsi_signal']}</b>. ")
+    w_sig = an.classify_rsi(a["rsi_wilder"])
+    parts.append(f"<div class='nh'>Momentum (RSI 14)</div>RSI is <b>{rsi_v:.1f}</b>, which reads <b>{a['rsi_signal']}</b> "
+                 f"(Wilder's smoothed RSI, the version most charting sites show, is {a['rsi_wilder']:.1f}"
+                 + (", the same classification). " if w_sig == a["rsi_signal"] else f", which would read {w_sig}). "))
     if a["rsi_signal"] == "Overbought":
         parts.append("The stock has rallied hard in a short time; the odds of a pause or pullback are elevated, "
                      "so chasing it here carries extra risk.")
@@ -559,7 +564,7 @@ def stock_narrative(t: str, a: dict) -> str:
 
 def page_stock(tape: pd.DataFrame):
     order = list(tape["Ticker"]) if len(tape) else list(TOP_100)
-    names = {t: TOP_100[t][0] for t in TOP_100}
+    names = {t: v[0] for t, v in KNOWN.items()}
     c1, c2, c3, c4 = st.columns([2.2, 1.1, 1.1, 1.1])
     with c1:
         pick = st.selectbox("SECURITY  ·  type any ticker", order,
@@ -600,7 +605,7 @@ def page_stock(tape: pd.DataFrame):
         ("20-Day MA", money(a["ma20_now"]), f"price {pct(a['price'] / a['ma20_now'] - 1)} vs MA", CYAN),
         ("50-Day MA", money(a["ma50_now"]), f"price {pct(a['price'] / a['ma50_now'] - 1)} vs MA", MAGENTA),
         ("Trend", a["trend"].replace("Strong ", "").upper(), a["trend"], sc[a["trend"]]),
-        ("RSI (14)", f"{a['rsi_now']:.1f}", a["rsi_signal"], sc[a["rsi_signal"]]),
+        ("RSI (14)", f"{a['rsi_now']:.1f}", f"{a['rsi_signal']} · Wilder {a['rsi_wilder']:.1f}", sc[a["rsi_signal"]]),
         ("Volatility 20D Ann.", f"{a['vol']:.1%}", f"{a['risk']} risk", sc[a["risk"]]),
         ("Recommendation", a["rec"].upper(), "trend + momentum model", sc[a["rec"]]),
     ])
@@ -750,7 +755,7 @@ def page_stock(tape: pd.DataFrame):
     with st.expander("DATA PREPARATION LOG & INDICATOR TABLE"):
         raw = yf_rows = len(hist)
         st.markdown(
-            f"- Source: Yahoo Finance via `yfinance`, `period='6mo'`, daily bars, split/dividend **adjusted** closes  \n"
+            f"- Source: Yahoo Finance via `yfinance`, `period='6mo'`, daily bars, **actual closing prices** (split-adjusted, not dividend-adjusted, matching charting sites)  \n"
             f"- Sessions downloaded: **{yf_rows}** · rows with missing close removed: **{raw - len(close)}**  \n"
             f"- Window: **{close.index[0]:%Y-%m-%d} → {close.index[-1]:%Y-%m-%d}**  \n"
             f"- First valid 20D MA on row 20, 50D MA on row 50, RSI on row 15 (rolling windows need history)")
@@ -951,8 +956,8 @@ def page_portfolio():
         f'{ps["Sharpe Ratio"]:.2f} vs {bs["Sharpe Ratio"]:.2f})</span></div>', unsafe_allow_html=True)
     end_val = capital * (1 + ps["Total Return"])
     tiles([
-        ("Portfolio Total Return", pct(ps["Total Return"]), f"ann. {pct(ps['Annualized Return'])}", tone(ps["Total Return"])),
-        (f"{bench} Total Return", pct(bs["Total Return"]), f"ann. {pct(bs['Annualized Return'])}", tone(bs["Total Return"])),
+        ("Portfolio Total Return", pct(ps["Total Return"]), f"incl. dividends · ann. {pct(ps['Annualized Return'])}", tone(ps["Total Return"])),
+        (f"{bench} Total Return", pct(bs["Total Return"]), f"incl. dividends · ann. {pct(bs['Annualized Return'])}", tone(bs["Total Return"])),
         ("Relative Performance", pct(rel), "portfolio − benchmark", tone(rel)),
         ("Portfolio Volatility", pct(ps["Annualized Volatility"], sign=False), f"{bench}: {pct(bs['Annualized Volatility'], sign=False)}",
          GREEN if ps["Annualized Volatility"] < bs["Annualized Volatility"] else RED),
@@ -1249,18 +1254,25 @@ def page_help():
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("#### Part 1 · Individual stock")
-        st.markdown("**Data:** 6 months of daily prices from Yahoo Finance (`yfinance`), adjusted closing price series.")
+        st.markdown("**Data:** 6 months of daily prices from Yahoo Finance (`yfinance`). Indicators use the **actual "
+                    "closing price** (adjusted for splits but not dividends), the same series charting sites use, so the "
+                    "moving averages can be checked against any quote page.")
         st.latex(r"MA_{20,t}=\frac{1}{20}\sum_{i=0}^{19}P_{t-i}\qquad MA_{50,t}=\frac{1}{50}\sum_{i=0}^{49}P_{t-i}")
         st.markdown("**Trend:** Strong Uptrend if P > MA20 > MA50 · Strong Downtrend if P < MA20 < MA50 · otherwise Mixed.")
         st.latex(r"RS=\frac{\text{avg gain}_{14}}{\text{avg loss}_{14}}\qquad RSI=100-\frac{100}{1+RS}")
-        st.markdown("**RSI:** Overbought > 70 · Oversold < 30 · otherwise Neutral.")
+        st.markdown("**RSI:** Overbought > 70 · Oversold < 30 · otherwise Neutral. The official RSI uses the project's "
+                    "simple 14-day averages. Most charting sites show **Wilder's** smoothed RSI instead (each new day "
+                    "gets 1/14 weight), which can read several points differently; the app shows it beside the official "
+                    "value for reference.")
         st.latex(r"\sigma_{20}^{ann}=\text{stdev}(r_{t-19..t})\times\sqrt{252}")
         st.markdown("**Volatility:** High > 40% · Medium > 25% · otherwise Low.")
         st.markdown("**Recommendation:** **Buy** = Strong Uptrend and RSI not Overbought · **Sell** = Strong Downtrend "
                     "and RSI not Oversold · **Hold** = otherwise (signals disagree or are stretched).")
     with c2:
         st.markdown("#### Part 2 · Portfolio")
-        st.markdown("**Data:** 1 year of daily adjusted closes for 5 stocks + benchmark ETF.")
+        st.markdown("**Data:** 1 year of daily closes **adjusted for dividends and splits**, so every return is a "
+                    "**total return** (price change plus dividends), the correct basis for comparing performance. "
+                    "Price-only returns are slightly lower (for SPY, by roughly its dividend yield).")
         st.latex(r"r_{i,t}=\frac{P_{i,t}}{P_{i,t-1}}-1\qquad r_{p,t}=\sum_{i=1}^{5}w_i\,r_{i,t},\ \ \sum w_i=1")
         st.latex(r"R_{total}=\prod_t(1+r_t)-1\qquad \text{Relative}=R_p-R_b")
         st.latex(r"\sigma^{ann}=\text{stdev}(r_t)\sqrt{252}\qquad Sharpe=\frac{\bar r\cdot252-r_f}{\sigma^{ann}}")
@@ -1269,6 +1281,12 @@ def page_help():
                     "published on Yahoo Finance and most quote sites. *Beta 1Y* uses the project's 1 year of **daily** "
                     "returns. They differ when a stock's link to the market changes; in 2026 consumer staples moved "
                     "almost independently of the S&P 500, so their 1-year betas are far below their long-run values.")
+        st.markdown("**Rebalancing:** the portfolio return is Σ wᵢ·rᵢ each day, i.e. weights are reset to their "
+                    "targets daily (the course formula). Letting weights drift (buy-and-hold) gives a slightly "
+                    "different total.")
+        st.markdown("**Day change (ticker tape, market monitor, index strip):** last daily close vs the prior daily "
+                    "close. For futures, bitcoin and the dollar index, which trade almost 24 hours, quote pages may "
+                    "show the change since the evening session opened instead.")
         st.markdown("**Extras:** Sortino (downside σ), max drawdown, 1-day historical VaR 95%, tracking error, information "
                     "ratio, exact return attribution, risk contribution, diversification ratio, efficient frontier.")
 
@@ -1287,7 +1305,7 @@ def page_help():
     ], columns=["Rubric criterion", "Where in the app", "What it shows"]).set_index("Rubric criterion")
     st.markdown(html_table(rub, {}), unsafe_allow_html=True)
 
-    st.markdown('<div class="note" style="margin-top:10px"><b>Team:</b> Tommy Mercer · Trenton Cosley · Izzy Schutts '
+    st.markdown('<div class="note" style="margin-top:10px"><b>Team:</b> Izzy Schutts · Trenton Cosley · Tommy Mercer '
                 '&nbsp;|&nbsp; <b>Course:</b> FIN 330 Data Analytics in Finance &nbsp;|&nbsp; <b>Data:</b> Yahoo Finance via '
                 'yfinance (prices may be delayed). <br><b>Disclaimer:</b> educational project; the Buy/Sell/Hold output is a '
                 'rules-based classroom model, not investment advice.</div>', unsafe_allow_html=True)
@@ -1329,7 +1347,7 @@ def main():
     now = datetime.now(ZoneInfo("America/New_York"))
     with c1:
         st.markdown(f'<div class="status"><span>DATA: YAHOO FINANCE (yfinance) · QUOTES MAY BE DELAYED · '
-                    f'PAGE BUILT {now:%d %b %Y %H:%M} ET</span><span>FIN 330 FINAL PROJECT · MERCER · COSLEY · SCHUTTS</span>'
+                    f'PAGE BUILT {now:%d %b %Y %H:%M} ET</span><span>FIN 330 FINAL PROJECT · SCHUTTS · COSLEY · MERCER</span>'
                     f'</div>', unsafe_allow_html=True)
 
 

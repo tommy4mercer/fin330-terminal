@@ -1,7 +1,7 @@
 # FIN330 TERMINAL
 ### Stock Trend Analysis & Portfolio Performance Dashboard Using Python
 **FIN 330: Data Analytics in Finance · Final Project**  
-**Team:** Tommy Mercer · Trenton Cosley · Izzy Schutts
+**Team:** Izzy Schutts · Trenton Cosley · Tommy Mercer
 
 **Live app:** https://fin330-terminal.streamlit.app  
 **Notebook:** [`FIN330_Final_Project.ipynb`](FIN330_Final_Project.ipynb) (open in Google Colab → *Runtime → Run all*)  
@@ -38,13 +38,16 @@ A Bloomberg-terminal-style Streamlit app that analyzes any US stock (Part 1) and
 | P2.5 Notebook & presentation (15) | This repo's notebook and the live app |
 
 ## Methodology (same formulas in the app and the notebook)
-* **Moving averages:** 20- and 50-day simple averages of the adjusted close
+* **Data basis:** Part 1 uses actual closing prices (split-adjusted, not dividend-adjusted), as charting sites do. Part 2 uses closes adjusted for dividends and splits, so every return is a total return.
+* **Moving averages:** 20- and 50-day simple averages of the closing price
 * **Trend:** Strong Uptrend if Price > MA20 > MA50; Strong Downtrend if Price < MA20 < MA50; otherwise Mixed
-* **RSI (14):** RS = average gain / average loss over 14 days; RSI = 100 − 100 / (1 + RS). Overbought > 70, Oversold < 30
+* **RSI (14):** RS = average gain / average loss over 14 days; RSI = 100 − 100 / (1 + RS). Overbought > 70, Oversold < 30. Wilder's smoothed RSI (what most charting sites show) is displayed alongside for reference
 * **Volatility:** standard deviation of the last 20 daily returns × √252. High > 40%, Medium > 25%, otherwise Low
 * **Recommendation:** Buy = Strong Uptrend and not Overbought; Sell = Strong Downtrend and not Oversold; otherwise Hold
 * **Portfolio return:** r_p = Σ wᵢ rᵢ (constant weights); total return = Π(1 + r) − 1
 * **Sharpe ratio:** (mean daily return × 252 − risk-free rate) / annualized volatility
+* **Beta:** shown two ways: 5 years of monthly returns (the convention behind published betas) and 1 year of daily returns (the project window)
+* **Top-100 ticker tape:** live market caps for ~270 US-headquartered large caps, ranked, top 100 kept
 
 ## Run it
 
