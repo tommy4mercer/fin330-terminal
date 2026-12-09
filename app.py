@@ -1156,6 +1156,9 @@ def page_frontier(ctx):
     best = cloud.loc[cloud.Sharpe.idxmax()]
     minv = cloud.loc[cloud.Volatility.idxmin()]
     cur = an.point_stats(sr, w, rf)
+    eq_w = np.full(len(tickers), 1 / len(tickers))
+    show_eq = not np.allclose(w, eq_w, atol=1e-6)   # only when the user's weights differ from equal
+    eq = an.point_stats(sr, eq_w, rf)
 
     panel("EF", "EFFICIENT FRONTIER · 12,000 RANDOM LONG-ONLY PORTFOLIOS",
           "SAME FIVE STOCKS · ANNUALIZED FROM 1 YEAR OF DAILY RETURNS")
@@ -1164,42 +1167,54 @@ def page_frontier(ctx):
         ("Max-Sharpe Sharpe", f"{best.Sharpe:.2f}", f"ret {pct(best.Return)} · σ {pct(best.Volatility, sign=False)}", GREEN),
         ("Min-Variance σ", pct(minv.Volatility, sign=False), f"ret {pct(minv.Return)} · Sharpe {minv.Sharpe:.2f}", CYAN),
         ("Sharpe Gap to Optimal", f"{best.Sharpe - cur[2]:+.2f}", "room to improve the mix", YELLOW),
-    ])
+    ] + ([("Equal-Weight Sharpe", f"{eq[2]:.2f}", f"ret {pct(eq[0])} · σ {pct(eq[1], sign=False)}", MAGENTA)]
+         if show_eq else []))
     c1, c2 = st.columns([2, 1])
     with c1:
         fig = go.Figure()
         fig.add_trace(go.Scattergl(x=cloud.Volatility, y=cloud.Return, mode="markers", name="Random portfolios",
                                    marker=dict(color=cloud.Sharpe, colorscale=[[0, "#3a0000"], [0.5, ORANGE], [1, "#FFF3B0"]],
-                                               size=4, opacity=0.7, colorbar=dict(title="Sharpe", thickness=10)),
+                                               size=4, opacity=0.55, colorbar=dict(title="Sharpe", thickness=10)),
                                    hovertemplate="σ %{x:.1%}<br>ret %{y:.1%}<extra></extra>"))
         xs = np.linspace(0, cloud.Volatility.max() * 1.05, 50)
-        fig.add_trace(go.Scatter(x=xs, y=rf + best.Sharpe * xs, name="Capital market line",
+        # The cloud is WebGL (Scattergl), which browsers paint above normal SVG traces, so every
+        # overlay below is also Scattergl: WebGL traces stack in order, keeping markers on top.
+        fig.add_trace(go.Scattergl(x=xs, y=rf + best.Sharpe * xs, mode="lines", name="Capital market line",
                                  line=dict(color=GREEN, dash="dot", width=1)))
         for i, t in enumerate(tickers):
             vol_i = sr[t].std() * np.sqrt(252)
             ret_i = sr[t].mean() * 252
-            fig.add_trace(go.Scatter(x=[vol_i], y=[ret_i], mode="markers+text", text=[t], textposition="top center",
+            fig.add_trace(go.Scattergl(x=[vol_i], y=[ret_i], mode="markers+text", text=[t], textposition="top center",
                                      marker=dict(color=SERIES[i], size=10, symbol="circle-open", line=dict(width=2)),
                                      name=t, showlegend=False))
-        for lbl, x, y, col, sym in [("MAX SHARPE", best.Volatility, best.Return, GREEN, "star"),
-                                     ("MIN VARIANCE", minv.Volatility, minv.Return, CYAN, "diamond"),
-                                     ("YOUR PORTFOLIO", cur[1], cur[0], AMBER, "x")]:
-            fig.add_trace(go.Scatter(x=[x], y=[y], mode="markers+text", text=[lbl], textposition="middle right",
-                                     marker=dict(color=col, size=18, symbol=sym, line=dict(color="#000", width=1)), name=lbl))
+        points = [("MAX SHARPE", best.Volatility, best.Return, GREEN, "star"),
+                  ("MIN VARIANCE", minv.Volatility, minv.Return, CYAN, "diamond")]
+        if show_eq:
+            points.append(("EQUAL WEIGHT", eq[1], eq[0], MAGENTA, "square"))
+        points.append(("YOUR PORTFOLIO", cur[1], cur[0], AMBER, "x"))
+        for lbl, x, y, col, sym in points:
+            # no text label (hard to read over the cloud); the legend names each marker
+            fig.add_trace(go.Scattergl(x=[x], y=[y], mode="markers", name=lbl,
+                                       marker=dict(color=col, size=17, symbol=sym, line=dict(color="#FFFFFF", width=1.5)),
+                                       hovertemplate=f"<b>{lbl}</b><br>σ %{{x:.1%}}<br>ret %{{y:.1%}}<extra></extra>"))
         fig.update_xaxes(tickformat=".0%", title_text="Annualized volatility", rangemode="tozero")
         fig.update_yaxes(tickformat=".0%", title_text="Annualized expected return (historical mean)")
-        fig.update_layout(title="RISK / RETURN OPPORTUNITY SET", hovermode="closest", height=560)
+        fig.update_layout(title="RISK / RETURN OPPORTUNITY SET", hovermode="closest", height=600,
+                          legend=dict(orientation="h", yanchor="top", y=-0.17, x=0))
         show(fig)
     with c2:
         tbl = pd.DataFrame({"Yours": w, "Max Sharpe": best[tickers].values.astype(float),
                             "Min Var": minv[tickers].values.astype(float)}, index=tickers)
+        if show_eq:
+            tbl["Equal"] = eq_w
         tbl.index.name = "WEIGHTS"
         st.markdown(html_table(tbl, {c: (lambda x: pct(x, 1, sign=False)) for c in tbl.columns}), unsafe_allow_html=True)
         fig = go.Figure()
         for i, col in enumerate(tbl.columns):
-            fig.add_trace(go.Bar(x=tbl.index, y=tbl[col], name=col, marker_color=[AMBER, GREEN, CYAN][i]))
+            fig.add_trace(go.Bar(x=tbl.index, y=tbl[col], name=col, marker_color=[AMBER, GREEN, CYAN, MAGENTA][i]))
         fig.update_yaxes(tickformat=".0%")
-        fig.update_layout(title="WEIGHT COMPARISON", barmode="group", height=300, hovermode="closest")
+        fig.update_layout(title="WEIGHT COMPARISON", barmode="group", height=320, hovermode="closest",
+                          legend=dict(orientation="h", yanchor="top", y=-0.12, x=0))
         show(fig)
         st.markdown('<div class="note" style="font-size:12px">Each dot is a randomly weighted mix of the same five '
                     'stocks. The upper-left edge of the cloud is the <b>efficient frontier</b>: the highest return for '
@@ -1338,7 +1353,7 @@ def page_help():
 
     st.markdown('<div class="note" style="margin-top:10px"><b>Team:</b> Izzy Schutts · Trenton Cosley · Tommy Mercer '
                 '&nbsp;|&nbsp; <b>Course:</b> FIN 330 Data Analytics in Finance &nbsp;|&nbsp; <b>Data:</b> Yahoo Finance via '
-                'yfinance (prices may be delayed). <br><b>Disclaimer:</b> educational project; the Buy/Sell/Hold output is a '
+                'yfinance. <br><b>Disclaimer:</b> educational project; the Buy/Sell/Hold output is a '
                 'rules-based classroom model, not investment advice.</div>', unsafe_allow_html=True)
 
 
