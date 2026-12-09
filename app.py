@@ -366,6 +366,35 @@ def beta_1y(ticker: str) -> float:
         return np.nan
 
 
+@st.cache_data(ttl=86400, show_spinner=False)
+def betas_5y_monthly(tickers: tuple[str, ...], bench: str = "SPY", weights: tuple[float, ...] | None = None) -> dict:
+    """Long-term beta: 5 years of monthly returns vs the benchmark.
+
+    This is the convention behind the beta published on Yahoo Finance and most quote
+    sites. With weights given, also returns the beta of the (monthly rebalanced) portfolio.
+    Needs at least 24 months of history; otherwise the beta is NaN.
+    """
+    try:
+        data = yf.download(list(tickers) + [bench], period="5y", interval="1mo", auto_adjust=True,
+                           progress=False, threads=True)["Close"]
+        r = data.pct_change(fill_method=None)
+        out = {}
+        for t in tickers:
+            d = r[[t, bench]].dropna()
+            out[t] = float(np.cov(d[t], d[bench])[0, 1] / d[bench].var()) if len(d) >= 24 else np.nan
+        if weights is not None:
+            d = r[list(tickers) + [bench]].dropna()
+            if len(d) >= 24:
+                pr = d[list(tickers)].values @ np.array(weights)
+                out["PORTFOLIO"] = float(np.cov(pr, d[bench])[0, 1] / d[bench].var())
+            else:
+                out["PORTFOLIO"] = np.nan
+        out[bench] = 1.0
+        return out
+    except Exception:
+        return {}
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def load_closes(tickers: tuple[str, ...], period: str = "1y") -> pd.DataFrame:
     return _download_close(list(tickers), period)
@@ -650,8 +679,9 @@ def page_stock(tape: pd.DataFrame):
             prof.append(("Fwd P/E", num(info["forwardPE"])))
         if "divYield" in info:
             prof.append(("Div. Yield (TTM)", f"{info['divYield']:.2%}" + (f"  (${info['divTTM']:.2f})" if info["divTTM"] else "")))
-        b1 = beta_1y(ticker)
-        prof.append(("Beta (1Y vs SPY)", num(b1)))
+        b5 = betas_5y_monthly((ticker,)).get(ticker, np.nan) if ticker != "SPY" else 1.0
+        prof.append(("Beta (5Y monthly)", num(b5)))
+        prof.append(("Beta (1Y daily)", num(beta_1y(ticker))))
         if info.get("yearLow") and info.get("yearHigh"):
             prof.append(("52W Range", f"{info['yearLow']:,.2f} – {info['yearHigh']:,.2f}"))
         if info.get("avgVolume"):
@@ -750,15 +780,26 @@ PRESETS = {
 }
 
 
-def beta_sentence(beta: float, bench: str) -> str:
+def beta_sentence(beta: float, bench: str, lt_beta: float = np.nan) -> str:
+    lt = ""
+    if not np.isnan(lt_beta):
+        lt = (f" Over the longer run (5 years of monthly returns, the measure most quote sites publish) its beta is "
+              f"<b>{lt_beta:.2f}</b>"
+              + (", so this year's market sensitivity was unusually low." if lt_beta - beta > 0.25 else
+                 ", similar to this year's reading." if abs(lt_beta - beta) <= 0.25 else
+                 ", so this year's market sensitivity was unusually high."))
+    return _beta_1y_sentence(beta, bench) + lt
+
+
+def _beta_1y_sentence(beta: float, bench: str) -> str:
     if beta >= 0.15:
-        return (f"Its beta of <b>{beta:.2f}</b> means it moved about {beta:.2f}x as much as {bench} on a typical day "
+        return (f"Its 1-year beta of <b>{beta:.2f}</b> means it moved about {beta:.2f}x as much as {bench} on a typical day "
                 f"({'amplifying' if beta > 1 else 'cushioning'} market swings).")
-    return (f"Its beta of only <b>{beta:.2f}</b> means it barely moved with {bench}: its returns were driven by "
+    return (f"Its 1-year beta of only <b>{beta:.2f}</b> means it barely moved with {bench}: its returns were driven by "
             "company and sector news rather than the overall market, which is why it could rise while the index lagged.")
 
 
-def portfolio_narrative(ps, bs, bench, rel, port_r, stock_ret, w, contrib, div_ratio, sharpe_rank):
+def portfolio_narrative(ps, bs, bench, rel, port_r, stock_ret, w, contrib, div_ratio, sharpe_rank, lt_beta=np.nan):
     out_word = "outperformed" if rel > 0 else "underperformed"
     risk_word = "more" if ps["Annualized Volatility"] > bs["Annualized Volatility"] else "less"
     eff = ps["Sharpe Ratio"] > bs["Sharpe Ratio"]
@@ -772,7 +813,7 @@ def portfolio_narrative(ps, bs, bench, rel, port_r, stock_ret, w, contrib, div_r
         "<div class='nh'>Was it more or less risky?</div>"
         f"Annualized volatility was <b>{pct(ps['Annualized Volatility'], sign=False)}</b> versus "
         f"<b>{pct(bs['Annualized Volatility'], sign=False)}</b> for {bench}, so the portfolio was <b>{risk_word} risky</b>. "
-        + beta_sentence(ps["Beta"], bench) +
+        + beta_sentence(ps["Beta"], bench, lt_beta) +
         f" Its worst peak-to-trough decline was <b>{pct(ps['Max Drawdown'])}</b> vs <b>{pct(bs['Max Drawdown'])}</b> for "
         f"{bench}. The diversification ratio of <b>{div_ratio:.2f}</b> shows that combining the five stocks cut risk to "
         f"{1 / div_ratio:.0%} of their weighted-average stand-alone volatility.",
@@ -892,6 +933,8 @@ def page_portfolio():
     cloud = an.random_portfolios(stock_ret, rf, n=5000)
     _, _, cur_sharpe_mc = an.point_stats(stock_ret, w, rf)
     sharpe_rank = max((cloud["Sharpe"] > cur_sharpe_mc).mean(), 0.0001)
+    lt_betas = betas_5y_monthly(tuple(tickers), bench, tuple(float(x) for x in w))
+    lt_beta = lt_betas.get("PORTFOLIO", np.nan)
 
     st.caption(f"DATA WINDOW  {prices.index[0]:%d %b %Y} → {prices.index[-1]:%d %b %Y}  ·  {len(prices)} SESSIONS  ·  "
                f"{len(rets)} DAILY RETURNS  ·  CONSTANT WEIGHTS (DAILY REBALANCED)")
@@ -915,7 +958,7 @@ def page_portfolio():
          GREEN if ps["Annualized Volatility"] < bs["Annualized Volatility"] else RED),
         ("Sharpe Ratio", f"{ps['Sharpe Ratio']:.2f}", f"{bench}: {bs['Sharpe Ratio']:.2f}",
          GREEN if ps["Sharpe Ratio"] > bs["Sharpe Ratio"] else RED),
-        ("Beta", f"{ps['Beta']:.2f}", f"corr {ps['Correlation']:.2f}", CYAN),
+        ("Beta (5Y Monthly)", num(lt_beta), f"1Y daily: {ps['Beta']:.2f}", CYAN),
         ("Max Drawdown", pct(ps["Max Drawdown"]), f"{bench}: {pct(bs['Max Drawdown'])}", RED),
         (f"${capital:,.0f} Became", money(end_val, 0), f"{bench}: {money(capital * (1 + bs['Total Return']), 0)}", tone(end_val - capital)),
     ])
@@ -952,25 +995,26 @@ def page_portfolio():
         show(fig)
 
     # ---- metrics table
-    panel("RISK", "RETURN, RISK & RISK-ADJUSTED PERFORMANCE", f"RF = {rf:.2%} · SHARPE = (MEAN DAILY × 252 − RF) / σ")
+    panel("RISK", "RETURN, RISK & RISK-ADJUSTED PERFORMANCE",
+          f"RF = {rf:.2%} · SHARPE = (MEAN DAILY × 252 − RF) / σ · BETA 5Y = MONTHLY, 1Y = DAILY")
     rows = {}
     for t, wi in zip(tickers, w):
         s = an.perf_stats(stock_ret[t], rf, bench_r)
-        rows[t] = {"Weight": wi, "Last Price": prices[t].iloc[-1], **s}
-    rows["PORTFOLIO"] = {"Weight": 1.0, "Last Price": np.nan, **ps}
-    rows[bench] = {"Weight": np.nan, "Last Price": prices[bench].iloc[-1], **bs}
+        rows[t] = {"Weight": wi, "Last Price": prices[t].iloc[-1], **s, "Beta 5Y": lt_betas.get(t, np.nan)}
+    rows["PORTFOLIO"] = {"Weight": 1.0, "Last Price": np.nan, **ps, "Beta 5Y": lt_beta}
+    rows[bench] = {"Weight": np.nan, "Last Price": prices[bench].iloc[-1], **bs, "Beta 5Y": 1.0}
     mt = pd.DataFrame(rows).T
     mt.index.name = "SECURITY"
     cols = ["Weight", "Last Price", "Total Return", "Annualized Return", "Annualized Volatility", "Sharpe Ratio",
-            "Sortino Ratio", "Max Drawdown", "Beta", "Alpha (Jensen)", "Correlation", "VaR 95% (1-day)"]
+            "Sortino Ratio", "Max Drawdown", "Beta 5Y", "Beta", "Alpha (Jensen)", "Correlation", "VaR 95% (1-day)"]
     show_t = mt[cols].rename(columns={"Annualized Return": "Ann. Return", "Annualized Volatility": "Ann. Vol",
-                                       "Sharpe Ratio": "Sharpe", "Sortino Ratio": "Sortino", "Alpha (Jensen)": "Alpha",
+                                       "Sharpe Ratio": "Sharpe", "Sortino Ratio": "Sortino", "Alpha (Jensen)": "Alpha", "Beta": "Beta 1Y",
                                        "VaR 95% (1-day)": "VaR 95%"})
     p0 = lambda x: pct(x, 2, sign=False) if not pd.isna(x) else "—"
     st.markdown(html_table(show_t, {
         "Weight": p0, "Last Price": lambda x: money(x) if not pd.isna(x) else "—",
         "Total Return": pct, "Ann. Return": pct, "Ann. Vol": p0, "Sharpe": num, "Sortino": num,
-        "Max Drawdown": pct, "Beta": num, "Alpha": pct, "Correlation": num, "VaR 95%": pct},
+        "Max Drawdown": pct, "Beta 5Y": num, "Beta 1Y": num, "Alpha": pct, "Correlation": num, "VaR 95%": pct},
         colored={"Total Return", "Ann. Return", "Alpha", "Max Drawdown", "VaR 95%"},
         highlight={"PORTFOLIO", bench}), unsafe_allow_html=True)
     st.download_button("⬇ DOWNLOAD METRICS CSV", mt.to_csv().encode(), "portfolio_metrics.csv", "text/csv")
@@ -1057,7 +1101,7 @@ def page_portfolio():
     st.download_button("⬇ DOWNLOAD DAILY RETURNS CSV", out.to_csv().encode(), "daily_returns.csv", "text/csv")
 
     panel("ANR", "INTERPRETATION · PORTFOLIO VS MARKET", "AUTO-GENERATED FROM LIVE RESULTS")
-    st.markdown(portfolio_narrative(ps, bs, bench, rel, port_r, stock_ret, w, contrib, div_ratio, sharpe_rank),
+    st.markdown(portfolio_narrative(ps, bs, bench, rel, port_r, stock_ret, w, contrib, div_ratio, sharpe_rank, lt_beta),
                 unsafe_allow_html=True)
 
     return {"tickers": tickers, "w": w, "stock_ret": stock_ret, "rf": rf, "bench": bench, "bs": bs, "ps": ps,
@@ -1221,6 +1265,10 @@ def page_help():
         st.latex(r"R_{total}=\prod_t(1+r_t)-1\qquad \text{Relative}=R_p-R_b")
         st.latex(r"\sigma^{ann}=\text{stdev}(r_t)\sqrt{252}\qquad Sharpe=\frac{\bar r\cdot252-r_f}{\sigma^{ann}}")
         st.latex(r"\beta=\frac{Cov(r_p,r_b)}{Var(r_b)}\qquad \alpha=\bar r_p\cdot252-[r_f+\beta(\bar r_b\cdot252-r_f)]")
+        st.markdown("**Two betas:** *Beta 5Y* uses 5 years of **monthly** returns, the convention behind the beta "
+                    "published on Yahoo Finance and most quote sites. *Beta 1Y* uses the project's 1 year of **daily** "
+                    "returns. They differ when a stock's link to the market changes; in 2026 consumer staples moved "
+                    "almost independently of the S&P 500, so their 1-year betas are far below their long-run values.")
         st.markdown("**Extras:** Sortino (downside σ), max drawdown, 1-day historical VaR 95%, tracking error, information "
                     "ratio, exact return attribution, risk contribution, diversification ratio, efficient frontier.")
 
