@@ -138,3 +138,25 @@ BENCHMARKS = {
     "VTI": "Vanguard Total Stock Market ETF",
     "XLP": "Consumer Staples Select SPDR",
 }
+
+# Other frequently used names (fallback names/sectors when Yahoo's profile
+# service is unavailable, e.g. from cloud servers)
+EXTRA = {
+    "TGT": ("Target", "Consumer Staples"), "KR": ("Kroger", "Consumer Staples"),
+    "DG": ("Dollar General", "Consumer Staples"), "DLTR": ("Dollar Tree", "Consumer Staples"),
+    "BJ": ("BJ's Wholesale", "Consumer Staples"), "CL": ("Colgate-Palmolive", "Consumer Staples"),
+    "KMB": ("Kimberly-Clark", "Consumer Staples"), "MDLZ": ("Mondelez", "Consumer Staples"),
+    "HSY": ("Hershey", "Consumer Staples"), "GIS": ("General Mills", "Consumer Staples"),
+    "KHC": ("Kraft Heinz", "Consumer Staples"), "KDP": ("Keurig Dr Pepper", "Consumer Staples"),
+    "MNST": ("Monster Beverage", "Consumer Staples"), "STZ": ("Constellation Brands", "Consumer Staples"),
+    "SYY": ("Sysco", "Consumer Staples"), "CLX": ("Clorox", "Consumer Staples"),
+    "CHD": ("Church & Dwight", "Consumer Staples"), "EL": ("Estee Lauder", "Consumer Staples"),
+    "ROST": ("Ross Stores", "Consumer Disc."), "BBY": ("Best Buy", "Consumer Disc."),
+    "ULTA": ("Ulta Beauty", "Consumer Disc."), "LULU": ("Lululemon", "Consumer Disc."),
+    "F": ("Ford", "Consumer Disc."), "GM": ("General Motors", "Consumer Disc."),
+    "DAL": ("Delta Air Lines", "Industrials"), "UPS": ("UPS", "Industrials"),
+    "FDX": ("FedEx", "Industrials"), "DUK": ("Duke Energy", "Utilities"),
+    "O": ("Realty Income", "Real Estate"), "AMT": ("American Tower", "Real Estate"),
+    "PYPL": ("PayPal", "Financials"), "SNOW": ("Snowflake", "Technology"),
+    "SPY": ("SPDR S&P 500 ETF", "ETF"), "QQQ": ("Invesco QQQ", "ETF"),
+}

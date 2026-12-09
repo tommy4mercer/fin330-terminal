@@ -20,7 +20,11 @@ import yfinance as yf
 from plotly.subplots import make_subplots
 
 import analytics as an
-from tickers import BENCHMARKS, INDICES, TOP_100
+import os
+
+from tickers import BENCHMARKS, EXTRA, INDICES, TOP_100
+
+KNOWN = {**EXTRA, **TOP_100}
 
 st.set_page_config(page_title="FIN330 TERMINAL", page_icon="📈", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -284,14 +288,82 @@ def load_history(ticker: str, period: str = "6mo") -> pd.DataFrame:
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def load_info(ticker: str) -> dict:
+    """Company profile with layered fallbacks.
+
+    Yahoo's quoteSummary service (Ticker.info) often refuses requests from cloud
+    hosts such as Streamlit Community Cloud, so each field falls back to sources
+    that keep working there: the search endpoint (name, sector, industry),
+    fast_info (market cap, 52-week range, volume, shares) and price history
+    (trailing dividend yield). Beta is computed separately from 1 year of prices.
+    """
+    out: dict = {}
+    skip_remote = os.environ.get("FIN330_SIMULATE_BLOCKED") == "1"  # local testing of the fallbacks
+    tk = yf.Ticker(ticker)
+
+    # 1) Full profile (works locally, often blocked in the cloud)
+    if not skip_remote:
+        try:
+            info = tk.info or {}
+            if info.get("longName") or info.get("shortName"):
+                for k in ["longName", "sector", "industry", "marketCap", "trailingPE", "forwardPE",
+                          "longBusinessSummary", "exchange", "fullTimeEmployees"]:
+                    if info.get(k) not in (None, ""):
+                        out[k] = info[k]
+        except Exception:
+            pass
+
+    # 2) Name / sector / industry / exchange from the search endpoint
+    if not skip_remote and not (out.get("longName") and out.get("sector")):
+        try:
+            for q in yf.Search(ticker, max_results=5, news_count=0, lists_count=0, raise_errors=False).quotes:
+                if str(q.get("symbol", "")).upper() == ticker.upper():
+                    for src, dst in [("longname", "longName"), ("shortname", "longName"), ("sector", "sector"),
+                                     ("industry", "industry"), ("exchDisp", "exchange")]:
+                        if q.get(src) and not out.get(dst):
+                            out[dst] = str(q[src]).replace("�", "—")
+                    break
+        except Exception:
+            pass
+
+    # 3) Built-in fallback for name and sector
+    if ticker in KNOWN:
+        out.setdefault("longName", KNOWN[ticker][0])
+        out.setdefault("sector", KNOWN[ticker][1])
+
+    # 4) Market data that works everywhere
     try:
-        info = yf.Ticker(ticker).info or {}
+        fi = tk.fast_info
+        out.setdefault("marketCap", fi["marketCap"])
+        out["yearHigh"], out["yearLow"] = fi["yearHigh"], fi["yearLow"]
+        out["avgVolume"] = fi["threeMonthAverageVolume"]
+        out["shares"] = fi["shares"]
+        out.setdefault("exchange", fi["exchange"])
     except Exception:
-        info = {}
-    keys = ["longName", "shortName", "sector", "industry", "marketCap", "trailingPE", "forwardPE",
-            "dividendYield", "beta", "fiftyTwoWeekHigh", "fiftyTwoWeekLow", "longBusinessSummary",
-            "exchange", "currency", "website", "fullTimeEmployees"]
-    return {k: info.get(k) for k in keys}
+        pass
+
+    # 5) Trailing-12-month dividend yield from the dividend history
+    try:
+        h = tk.history(period="1y", auto_adjust=False)
+        if not h.empty:
+            divs = float(h["Dividends"].sum()) if "Dividends" in h else 0.0
+            out["divYield"] = divs / float(h["Close"].iloc[-1])
+            out["divTTM"] = divs
+            out.setdefault("yearHigh", float(h["High"].max()))
+            out.setdefault("yearLow", float(h["Low"].min()))
+    except Exception:
+        pass
+    return out
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def beta_1y(ticker: str) -> float:
+    """Beta of daily returns vs SPY over the last year (same method as the portfolio tab)."""
+    try:
+        px = load_closes(tuple(sorted({ticker, "SPY"})), "1y")[[ticker, "SPY"]].dropna()
+        r = px.pct_change().dropna()
+        return float(np.cov(r[ticker], r["SPY"])[0, 1] / r["SPY"].var())
+    except Exception:
+        return np.nan
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -483,7 +555,7 @@ def page_stock(tape: pd.DataFrame):
     info = load_info(ticker)
     day_chg = a["price"] / a["prev_close"] - 1
 
-    name = info.get("longName") or info.get("shortName") or names.get(ticker, ticker)
+    name = info.get("longName") or names.get(ticker, ticker)
     meta = " · ".join(x for x in [info.get("sector"), info.get("industry"), info.get("exchange")] if x)
     st.markdown(
         f'<div class="secname"><span class="tk">{html.escape(ticker)}</span><span class="eq">US EQUITY</span>'
@@ -571,12 +643,23 @@ def page_stock(tape: pd.DataFrame):
                     html_table(lv, {"Level": money, "vs Last": pct}, colored={"vs Last"}, highlight={"Last"}),
                     unsafe_allow_html=True)
 
-        prof = [("Market Cap", big_money(info.get("marketCap") or np.nan)),
-                ("P/E (TTM)", num(info.get("trailingPE") or np.nan)),
-                ("Fwd P/E", num(info.get("forwardPE") or np.nan)),
-                ("Div. Yield", f"{info['dividendYield']:.2f}%" if info.get("dividendYield") else "—"),
-                ("Beta (5Y)", num(info.get("beta") or np.nan)),
-                ("52W Range", f"{num(info.get('fiftyTwoWeekLow') or np.nan)} – {num(info.get('fiftyTwoWeekHigh') or np.nan)}")]
+        prof = [("Market Cap", big_money(info.get("marketCap") or np.nan))]
+        if info.get("trailingPE"):
+            prof.append(("P/E (TTM)", num(info["trailingPE"])))
+        if info.get("forwardPE"):
+            prof.append(("Fwd P/E", num(info["forwardPE"])))
+        if "divYield" in info:
+            prof.append(("Div. Yield (TTM)", f"{info['divYield']:.2%}" + (f"  (${info['divTTM']:.2f})" if info["divTTM"] else "")))
+        b1 = beta_1y(ticker)
+        prof.append(("Beta (1Y vs SPY)", num(b1)))
+        if info.get("yearLow") and info.get("yearHigh"):
+            prof.append(("52W Range", f"{info['yearLow']:,.2f} – {info['yearHigh']:,.2f}"))
+        if info.get("avgVolume"):
+            prof.append(("Avg Volume (3M)", f"{info['avgVolume'] / 1e6:,.1f}M"))
+        if info.get("shares"):
+            prof.append(("Shares Out.", f"{info['shares'] / 1e9:,.2f}B"))
+        if info.get("sector"):
+            prof.append(("Sector", html.escape(str(info["sector"]))))
         st.markdown('<div class="box" style="margin-top:8px"><div style="color:#FF9F1C;font-weight:700;font-size:12px;'
                     'margin-bottom:4px">COMPANY PROFILE</div>' +
                     "".join(f'<div class="rule"><span class="k">{k}</span><span class="v">{v}</span></div>' for k, v in prof)
@@ -718,7 +801,11 @@ def portfolio_narrative(ps, bs, bench, rel, port_r, stock_ret, w, contrib, div_r
     if top_w > 0.4:
         parts.append(f"Results are concentrated: {contrib.abs().idxmax()} drove {top_w:.0%} of the absolute "
                      "contribution, so the outcome depends heavily on one name. ")
-    sectors = {load_info(t).get("sector") or TOP_100.get(t, ("", "Other"))[1] for t in stock_ret.columns}
+    sector_alias = {"Consumer Defensive": "Consumer Staples", "Consumer Cyclical": "Consumer Disc.",
+                    "Communication Services": "Communication", "Financial Services": "Financials",
+                    "Healthcare": "Health Care", "Basic Materials": "Materials"}
+    sectors = {sector_alias.get(x, x) for x in
+               (load_info(t).get("sector") or KNOWN.get(t, ("", "Other"))[1] for t in stock_ret.columns)}
     if len(sectors) <= 2:
         parts.append(f"All holdings sit in {len(sectors)} sector(s) ({', '.join(sorted(sectors))}), so the portfolio "
                      f"is far less diversified across the economy than {bench}; a sector-wide sell-off would hit "
