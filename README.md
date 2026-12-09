@@ -82,5 +82,5 @@ requirements.txt            Pinned dependencies
 ```
 
 ## Notes
-* Data comes from Yahoo Finance via `yfinance` and may be delayed; results change each time the app runs.
+* Data comes from Yahoo Finance via `yfinance`; results change each time the app runs.
 * The Buy/Sell/Hold output is a rules-based classroom model, **not investment advice**.
