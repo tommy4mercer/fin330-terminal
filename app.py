@@ -1328,8 +1328,9 @@ def page_help():
         st.latex(r"\beta=\frac{Cov(r_p,r_b)}{Var(r_b)}\qquad \alpha=\bar r_p\cdot252-[r_f+\beta(\bar r_b\cdot252-r_f)]")
         st.markdown("**Two betas:** *Beta 5Y* uses 5 years of **monthly** returns, the convention behind the beta "
                     "published on Yahoo Finance and most quote sites. *Beta 1Y* uses the project's 1 year of **daily** "
-                    "returns. They differ when a stock's link to the market changes; in 2026 consumer staples moved "
-                    "almost independently of the S&P 500, so their 1-year betas are far below their long-run values.")
+                    "returns. The two can differ noticeably whenever a stock's relationship with the market shifts: if "
+                    "a stock moved more independently of the market than usual over the past year, its 1-year beta "
+                    "will be lower than its long-run value, and vice versa.")
         st.markdown("**Rebalancing:** the portfolio return is Σ wᵢ·rᵢ each day, i.e. weights are reset to their "
                     "targets daily (the course formula). Letting weights drift (buy-and-hold) gives a slightly "
                     "different total.")
